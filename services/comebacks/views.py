@@ -8,9 +8,10 @@ import streamlit as st
 
 from . import study as s
 
-MINT = "#65E1C5"
-PEACH = "#FFAD82"
-BLUE = "#87B6FF"
+WINE = "#801C40"
+PLUM = "#42213D"
+BLUE = "#465E89"
+PAPER = "#F6F4F5"
 SOURCE = "https://chaincc.lol/free/data"
 EXAMPLES = {"Misa Esports": "LOLTMNT04_109365", "Papara SuperMassive": "LOLTMNT04_130103"}
 
@@ -20,9 +21,11 @@ def header():
     st.html("""
     <div class="lab-brand">
       <div class="lab-logo">
-        <i class="lab-mark" aria-hidden="true"></i>Comeback Lab<span>League of Legends</span>
+        <span class="lab-mark" aria-hidden="true"></span>
+        Comeback Lab
       </div>
-      <div class="lab-time"><span>Pro play &nbsp; / &nbsp; 2025 + 2026</span><b>15:00</b></div>
+      <div class="lab-league">League of Legends</div>
+      <div class="lab-time"><span>2025 / 2026</span><b>15:00</b></div>
     </div>""")
 
 
@@ -62,16 +65,14 @@ def overview(games, train):
     st.html(f"""
     <div class="lab-hero">
       <div>
-        <div class="lab-kicker">Pro match analysis &nbsp; / &nbsp; Minute 15</div>
+        <div class="lab-kicker">Professional play &nbsp; / &nbsp; Minute 15</div>
         <h1>Down in gold.<br><span class="lab-accent">Still in it?</span></h1>
-        <p>Can the team trailing at 15 minutes still win?
-        Compare early leads across two seasons of professional League of Legends.</p>
+        <p>How often does the team behind at 15 minutes win?
+        Compare two seasons of pro League of Legends.</p>
       </div>
-      <figure><div class="lab-tag">Win rate by gold deficit &nbsp; · &nbsp; 2025</div>
+      <figure><div class="lab-tag">Win rate by gold deficit <span>2025</span></div>
         {curve(train)}
-        <figcaption>Bars group teams by gold deficit, including each upper bound.
-        Larger deficits coincide with fewer wins.
-        Even the furthest-behind teams sometimes recover.</figcaption>
+        <figcaption>Each band includes its upper limit. Wins become rarer as the deficit grows.</figcaption>
       </figure>
     </div>""")
     wins = games[s.TARGET].sum()
@@ -82,7 +83,7 @@ def overview(games, train):
     examples = games.set_index("game_id")
     for column, (name, game_id) in zip(st.columns(2), EXAMPLES.items()):
         row = examples.loc[game_id]
-        tint = BLUE if row.side == "Blue" else PEACH
+        tint = BLUE if row.side == "Blue" else WINE
         with column:
             st.html(f"""<div class="lab-match" style="--team:{tint}">
               <header><span>{row.side} side</span><span>TCL · {row.date:%d %b %Y}</span></header>
@@ -93,7 +94,7 @@ def overview(games, train):
                 <div><small>CS</small><b>{row.cs_diff_15:+,}</b></div>
                 <div><small>Kills / deaths</small><b>{row.kills_15} / {row.deaths_15}</b></div>
               </div></div>""")
-    if st.toggle("Reveal both results"):
+    if st.checkbox("Reveal both results"):
         st.write("Misa Esports came back. Papara SuperMassive lost the fourth game.")
         st.caption("Try either example in Predict. Both belong to training.")
     title("Inside the dataset", "Each row follows one trailing team through one professional game.")
@@ -114,23 +115,25 @@ def overview(games, train):
 
 
 def chart(plot, alt_text, height=310):
-    styled = (plot.properties(height=height)
+    styled = (plot.properties(height=height, background=PAPER)
               .configure_view(stroke=None)
-              .configure_axis(labelColor="#b9c7db", titleColor="#e1eafa", gridColor="#263346",
-                              domain=False, titlePadding=12, labelFontSize=12)
-              .configure_legend(labelColor="#d4e1ee", orient="top", title=None))
+              .configure_axis(labelColor=PLUM, titleColor=PLUM, gridColor="#D8CED6",
+                              tickColor="#927E8F", domain=False, titlePadding=12,
+                              labelPadding=6, labelFontSize=12, titleFontSize=12)
+              .configure_legend(labelColor=PLUM, orient="top", title=None,
+                                symbolType="square", symbolOpacity=1, labelFontSize=13))
     st.altair_chart(styled, width="stretch", theme=None, alt=alt_text)
 
 
 def charts(train):
     title("What separates a comeback?", "Explore 2025 games. The 2026 test season stays separate.")
     data = train.assign(Outcome=train[s.TARGET].map({0: "Loss", 1: "Comeback"}))
-    color = alt.Color("Outcome:N", scale=alt.Scale(domain=["Comeback", "Loss"], range=[MINT, PEACH]))
+    color = alt.Color("Outcome:N", scale=alt.Scale(domain=["Comeback", "Loss"], range=[WINE, BLUE]))
     left, right = st.columns(2, gap="large")
     with left:
         st.subheader("Gold deficit by outcome")
-        box = alt.Chart(data).mark_boxplot(size=50, extent=1.5, median={"color": "#101823"},
-                                            outliers={"size": 13, "opacity": .4}).encode(
+        box = alt.Chart(data).mark_boxplot(size=50, extent=1.5, median={"color": PAPER},
+                                           outliers={"shape": "square", "size": 14, "opacity": .6}).encode(
             x=alt.X("Outcome:N", title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("gold_deficit_15:Q", title="Gold behind at 15:00"), color=color)
         chart(box, "Gold deficits for wins and losses")
@@ -140,7 +143,7 @@ def charts(train):
                  "Overlap makes gold alone unreliable for individual calls.")
     with right:
         st.subheader("Gold deficit and experience")
-        points = alt.Chart(data).mark_circle(size=21, opacity=.36).encode(
+        points = alt.Chart(data).mark_square(size=18, opacity=.42).encode(
             x=alt.X("gold_deficit_15:Q", title="Gold behind at 15:00"),
             y=alt.Y("xp_diff_15:Q", title="XP difference at 15:00"),
             color=color, tooltip=["Outcome", "gold_deficit_15", "xp_diff_15", "league"])
@@ -191,11 +194,14 @@ def preparation(train, model):
         order = list(short.values())
         base = alt.Chart(long).encode(x=alt.X("col:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),
                                       y=alt.Y("row:N", sort=order, title=None))
-        heat = base.mark_rect().encode(color=alt.Color(
-            "r:Q", scale=alt.Scale(domain=[-1, 0, 1], range=["#ffb890", "#182333", MINT]), legend=None))
+        heat = base.mark_rect(stroke=PAPER, strokeWidth=1).encode(color=alt.Color(
+            "r:Q", legend=None, scale=alt.Scale(
+                type="threshold", domain=[-.65, -.4, -.15, .15, .4, .65],
+                range=[BLUE, "#A4B5D2", "#D1D8E6", PAPER, "#E4CDD6", "#CFA0B2", WINE])))
         text = base.mark_text(fontSize=12).encode(
             text=alt.Text("r:Q", format=".2f"),
-            color=alt.condition("abs(datum.r) > 0.50", alt.value("#08161c"), alt.value("#f5f9fc")))
+            color=alt.condition((alt.datum.r < -.65) | (alt.datum.r >= .65),
+                                alt.value(PAPER), alt.value(PLUM)))
         chart(heat + text, "Training correlations among six numeric fields", 266)
         st.write("The heatmap identifies related inputs. "
                  f"Gold deficit and swing correlate at {corr.iloc[0,1]:.2f}. "
@@ -216,7 +222,7 @@ def ranking(model):
              "Importance measures each field’s share of reductions in class impurity.")
     left, right = st.columns([1.4, 1], gap="large")
     with left:
-        bars = alt.Chart(ranks).mark_bar(cornerRadiusEnd=4, color=MINT, size=22).encode(
+        bars = alt.Chart(ranks).mark_bar(color=WINE, size=22).encode(
             x=alt.X("Share:Q", axis=alt.Axis(format=".0%", tickCount=6), title="Share of impurity reduction"),
             y=alt.Y("Feature:N", sort="-x", title=None),
             tooltip=["Feature", alt.Tooltip("Share:Q", format=".2%")])
@@ -280,12 +286,13 @@ def forecast(train, model, scores):
     title("Call the comeback", "Enter the trailing team’s scoreboard. Keep the same side at both timestamps.")
     left, right = st.columns([1.35, 1], gap="large")
     with left:
-        choice = st.radio("Starting scoreboard", ["Custom", *EXAMPLES], horizontal=True)
+        choice = st.segmented_control("Starting scoreboard", ["Custom", *EXAMPLES],
+                                      default="Custom", required=True)
         if choice in EXAMPLES:
             ref = train.loc[train.game_id == EXAMPLES[choice]].iloc[0]
             initial = (ref.side, int(ref.gold_deficit_15), int(-ref.gold_deficit_15-ref.gold_swing_10_15),
                        int(ref.xp_diff_15), int(ref.cs_diff_15), int(ref.kills_15), int(ref.deaths_15))
-            st.caption("Training example. Change any field to explore another scenario.")
+            st.caption("Training example. Change any field to try another scenario.")
         else:
             initial = ("Blue", 1500, -300, -600, -15, 3, 5)
 

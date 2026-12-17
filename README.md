@@ -3,25 +3,24 @@
 <p align="center"><strong>Predicting comebacks in professional League of Legends from the 15-minute scoreboard</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.14">
-  <img src="https://img.shields.io/badge/Streamlit-1.68.0-FF4B4B?style=flat-square&amp;logo=streamlit&amp;logoColor=white" alt="Streamlit 1.68.0">
-  <img src="https://img.shields.io/badge/model-Random_Forest-236C71?style=flat-square" alt="Random Forest">
-  <img src="https://img.shields.io/badge/pro_games-19%2C024-17675D?style=flat-square" alt="19,024 professional games">
-  <img src="https://img.shields.io/badge/tests-21_passed-brightgreen?style=flat-square" alt="21 tests passed">
+  <img src="https://img.shields.io/badge/Python-3.14-801C40?style=flat-square&amp;labelColor=42213D" alt="Python 3.14">
+  <img src="https://img.shields.io/badge/Streamlit-1.68.0-801C40?style=flat-square&amp;labelColor=42213D" alt="Streamlit 1.68.0">
+  <img src="https://img.shields.io/badge/model-Random_Forest-801C40?style=flat-square&amp;labelColor=42213D" alt="Random Forest">
+  <img src="https://img.shields.io/badge/pro_games-19%2C024-801C40?style=flat-square&amp;labelColor=42213D" alt="19,024 professional games">
+  <img src="https://img.shields.io/badge/tests-21_passed-801C40?style=flat-square&amp;labelColor=42213D" alt="21 tests passed">
 </p>
 
 <p align="center">
-  <img src="assets/banner.svg" alt="Both teams trailed by 1,131 gold at 15:00. Misa Esports won and Papara SuperMassive lost." width="820">
+  <img src="assets/banner.svg" alt="Seven games with a 1,121 gold deficit at 15:00. Four comebacks and three losses." width="820">
 </p>
 
 ---
 
-Misa Esports had **zero kills** at 15 minutes. Papara SuperMassive had **seven**.
-Both teams were exactly **1,131 gold behind** in separate games in the 2025
-Turkish league. Misa came back and won. SuperMassive lost.
+In **7 games**, one team trailed by exactly **1,121 gold** at 15 minutes.
+Four of those teams came back to win. Three lost.
 
-Compare the scoreboards in **Overview**, then change the deficit in **Predict**.
-Both examples come from the 2025 training season. On the [2026 test](#results),
+[Open Comeback Lab](https://comeback-lab.streamlit.app/) to see how experience,
+farm and kills change the picture. On the [2026 test](#results),
 the Random Forest caught 1,495 of 2,498 comebacks and raised 2,039 false alarms.
 
 ## Quick Start
@@ -47,6 +46,11 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 Open the local URL printed by Streamlit.
 
 ### Try a prediction
+
+Compare two other scoreboards in **Overview**. In separate games in the
+2025 Turkish league, Misa Esports and Papara SuperMassive both trailed by
+**1,131 gold** at 15 minutes. Misa had **zero kills** and won. SuperMassive
+had **seven** and lost. Both games come from the training season.
 
 1. Open **Predict**, select **Misa Esports** and click **Predict outcome**.
    The model returns **Comeback win** with a score of **55.2%**.
@@ -260,10 +264,9 @@ and the bundled CSV share this SHA-256 digest.
 | Name | |
 | Student number | |
 | Repository | [Comeback Lab on GitHub](https://github.com/AxelXoket/data_science_project) |
-| Streamlit app | Pending deployment |
+| Streamlit app | [Open Comeback Lab](https://comeback-lab.streamlit.app/) |
 
-For Streamlit Community Cloud, select branch `main`, entry point `app.py`
-and Python 3.14. Verify the published link in a private browser window.
+Streamlit Community Cloud runs `app.py` from the `main` branch on Python 3.14.
 
 ## References
 
@@ -275,7 +278,7 @@ and Python 3.14. Verify the published link in a private browser window.
 
 ## AI Use Statement
 
-I used OpenAI Codex to research datasets, define the comeback cohort, prepare the CSV, write the Streamlit application, implement the model and tests, draft this README and create its SVG banner. Automated checks compared the rebuilt CSV against the prepared file, recomputed the confusion counts, checked train/test isolation and exercised example predictions in Streamlit and a local browser. These checks do not establish independent authorship or personal understanding.
+I used OpenAI Codex to research datasets, define the comeback cohort, prepare the CSV, write the Streamlit application, implement the model and tests, draft this README and design the interface, charts and SVG banner. Automated checks compared the rebuilt CSV against the prepared file, recomputed the confusion counts, checked train/test isolation and exercised example predictions in Streamlit and a local browser. I also checked the layout at desktop and mobile widths. These checks do not establish independent authorship or personal understanding.
 
 ---
 
