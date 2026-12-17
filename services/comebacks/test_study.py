@@ -162,6 +162,17 @@ class Study(unittest.TestCase):
         self.assertEqual(list(again[0].named_transformers_["side"].categories_[0]), sorted(study.SIDES))
         self.assertTrue(study.importance(again).is_monotonic_decreasing)
 
+    def test_validation_splits(self):
+        quarter = self.train.date.dt.quarter.eq(4)
+        scores = study.validation_scores(self.train)
+        self.assertEqual(scores["Games"].tolist(), [quarter.sum()] * 3)
+        self.assertEqual(scores["Wins"].tolist(), [218, 218, 200])
+        self.assertEqual(scores["Caught"].tolist(), [29, 147, 144])
+        self.assertEqual(scores["False alarms"].tolist(), [26, 201, 179])
+        self.assertTrue((scores["Accuracy"] + scores["Error"] == 1).all())
+        with self.assertRaisesRegex(ValueError, "training season"):
+            study.validation_scores(self.games)
+
     def test_manual_prediction(self):
         for game in ["LOLTMNT04_109365", "LOLTMNT04_130103"]:
             sample = self.train[self.train.game_id == game]

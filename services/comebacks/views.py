@@ -98,11 +98,14 @@ def overview(games, train):
         st.write("Misa Esports came back. Papara SuperMassive lost the fourth game.")
         st.caption("Try either example in Predict. Both belong to training.")
     title("Inside the dataset", "Each row follows one trailing team through one professional game.")
-    st.markdown(f"Analysts can compare similar deficits across changing competitive patches. "
-                f"Viewers can check whether a lead usually holds. "
-                f"[ChainCC team exports]({SOURCE}) cover {games.league.nunique()} competition codes here.")
+    st.markdown(f"[ChainCC's League of Legends esports match dataset]({SOURCE}) · "
+                f"{games.patch.nunique()} patch codes · {games.league.nunique()} competition codes")
     st.write(f"**{len(games):,} rows × {games.shape[1]} columns** · "
              f"{games.date.min():%d %b %Y} to {games.date.max():%d %b %Y}")
+    new_patches = set(games.patch) - set(train.patch)
+    st.write(f"The 2026 season includes {len(new_patches)} patch codes absent from training. "
+             "Analysts can check whether earlier patterns survive patch changes. "
+             "Viewers can judge a gold lead against recent professional games.")
     st.markdown("**Target** · `comeback_win` records a win (1) or loss (0).  \n"
                 "**Predictors** · " + ", ".join(s.LABELS.values()) + ".")
     st.caption("Game ID, date, league and patch stay outside the model.")
@@ -150,11 +153,13 @@ def charts(train):
         chart(points, "Gold deficit against experience difference", 310)
         cohort = data[data.gold_deficit_15.between(1001, 2000)]
         rates = cohort.groupby(cohort.xp_diff_15 > 0)[s.TARGET].mean()
-        st.write("Each point compares gold and experience in one game. "
-                 "Consider teams trailing by 1,001 to 2,000 gold. "
-                 f"With an XP lead, {rates[True]:.2%} won versus {rates[False]:.2%} otherwise. "
-                 "XP may help distinguish similar deficits.")
-    st.caption("XP and gold move together. Neither plot establishes causation.")
+        correlation = data.gold_deficit_15.corr(data.xp_diff_15)
+        st.write("Each square pairs gold deficit with XP difference (team minus opponent). "
+                 f"Larger gold deficits tend to accompany lower XP differences (r = {correlation:.2f}). "
+                 "XP may help distinguish wins at similar gold deficits.")
+        st.caption("Win rate when 1,001 to 2,000 gold behind, by XP position")
+        st.markdown(f"**Ahead {rates[True]:.2%}** · **Tied or behind {rates[False]:.2%}**")
+    st.caption("Neither chart establishes causation.")
 
 
 def preparation(train, model):
@@ -229,18 +234,33 @@ def ranking(model):
         chart(bars, "Feature importance ranked by the fitted forest", 280)
     with right:
         st.dataframe(ranks.assign(Share=ranks.Share.map("{:.2%}".format)), hide_index=True)
-    st.write(f"**{ranks.Feature.iloc[0]}** ranks first, consistent with the box plot. "
+    st.write(f"**{ranks.Feature.iloc[0]}** ranks first. The box plot shows smaller median deficits in wins. "
              f"**{ranks.Feature.iloc[-1]}** contributes least. "
-             "Map side offers fewer splits than a continuous score. "
+             "Impurity scores can favor continuous inputs over a binary map side. "
              "Correlated inputs may share credit, so all seven remain.")
+
+
+@st.cache_data(show_spinner="Comparing 2025 validation splits...")
+def validation_table(train):
+    results = s.validation_scores(train)
+    rates = ["Accuracy", "Error", "Balanced accuracy"]
+    results[rates] = results[rates].map("{:.2%}".format)
+    return results[["Split", "Weights", "Games", "Wins", "Caught", "False alarms", *rates]]
 
 
 def performance(train, test, predicted, scores):
     title("How well did the model predict 2026?", f"Train on {len(train):,} games from 2025. "
           f"Test on {len(test):,} later games from 2026.")
     stats([(key, f"{scores[key]:.2%}") for key in ["Accuracy", "Error", "Precision", "Recall"]])
-    st.write("The forest combines 160 trees to capture nonlinear score interactions. "
-             "Tree thresholds need no scaling. "
+    st.markdown("**Why split by date?**")
+    st.write("The test asks how well past games predict a new season. "
+             "Splitting by date keeps future patches out of training. "
+             f"The cutoff is {pd.Timestamp(s.CUTOFF):%d %b %Y}, with no shuffling. "
+             f"Seed {s.SEED} makes the forest repeatable. "
+             "See the 2025 validation table below for a fixed-seed random split.")
+    st.write("The encoder and forest learn only from 2025 games. "
+             "The forest combines 160 trees to capture interactions between scores. "
+             "As shown in Preparation, tree thresholds need no scaling. "
              "Class weights give rare comebacks more influence during training.")
     baseline = s.evaluate(test[s.TARGET], [0] * len(test))
     st.subheader("Against always predicting a loss")
@@ -258,7 +278,8 @@ def performance(train, test, predicted, scores):
             "Predicted win": [scores["Caught"], scores["False alarms"]],
             "Predicted loss": [scores["Missed"], scores["Correct losses"]]
         }, index=["Actual win", "Actual loss"]))
-        st.caption("Recall counts wins caught. Precision measures how often win calls succeed.")
+        st.caption("Recall is the share of actual comebacks the model caught. "
+                   "Precision measures how often win calls succeed.")
     with right:
         st.markdown("**Coverage across competitions**")
         lpl = test.league.eq("LPL").to_numpy()
@@ -269,17 +290,24 @@ def performance(train, test, predicted, scores):
             groups.append([label, int(mask.sum()), f"{metrics['Accuracy']:.2%}", f"{metrics['Recall']:.2%}"])
         st.dataframe(pd.DataFrame(groups, columns=["Group", "Games", "Accuracy", "Recall"]), hide_index=True)
         st.caption("LPL is part of new codes. Its 2025 snapshots were empty.")
-    with st.expander("Review model selection and limits"):
-        st.write("Training through September left 736 games for 2025 validation. "
-                 "Balanced accuracy rose from 54.14% to 64.31% with weighting. "
-                 "The weighted model caught 147 wins versus 29. "
-                 "False alarms increased from 26 to 201.")
-        st.write("The final model refits on all 2025 games. "
-                 "Each leaf needs 25 examples to limit small-sample noise. "
-                 f"Seed {s.SEED} makes the fit repeatable. "
-                 "The test year never determines weights or features.")
-        st.write("Teams recur across seasons. Patches and league coverage change. "
-                 "Results describe recorded pro games, not individual ranked matches.")
+    details = st.expander("Compare 2025 validation splits and model limits",
+                          key="validation", on_change="rerun")
+    if details.open:
+        with details:
+            table = validation_table(train)
+            st.write("Each row uses a fresh encoder and forest. "
+                     "The first two train through September and predict October through December. "
+                     "Balanced weights catch more wins but raise more false alarms.")
+            st.dataframe(table, hide_index=True)
+            st.caption(f"The random check holds out {table.Games.iloc[-1]:,} games within 2025. "
+                       f"It preserves class proportions with random_state={s.SEED}. "
+                       "The groups differ in patch mix and win counts.")
+            st.write("The random split mixes early and late games. "
+                     "Only the chronological comparison informed the weighting choice. "
+                     "Each leaf needs 25 examples to limit small-sample noise. "
+                     "The 2026 test never determines weights or features.")
+            st.write("Teams recur across seasons. Patches and league coverage change. "
+                     "Results describe professional games and may differ in ranked play.")
 
 
 def forecast(train, model, scores):

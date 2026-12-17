@@ -7,6 +7,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import confusion_matrix
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
@@ -88,6 +89,30 @@ def evaluate(actual, predicted):
         "Precision": tp / max(1, tp + fp), "Balanced accuracy": (recall + specificity) / 2,
         "Caught": tp, "Missed": fn, "False alarms": fp, "Correct losses": tn,
     }
+
+
+def validation_scores(train):
+    """Compare weighting and split strategies without using the final test season."""
+    if (train.date >= CUTOFF).any():
+        raise ValueError("Validation requires only the training season.")
+    last_quarter = train.date.dt.quarter.eq(4)
+    early, late = train.loc[~last_quarter], train.loc[last_quarter]
+    # Keep the sample sizes equal while allowing different patches in each split.
+    shuffled, holdout = train_test_split(
+        train, test_size=len(late), random_state=SEED, stratify=train[TARGET]
+    )
+    rows = []
+    for split_name, weighting, training, validation in [
+        ("Oct-Dec", None, early, late),
+        ("Oct-Dec", "balanced", early, late),
+        ("Random", "balanced", shuffled, holdout),
+    ]:
+        model = fit(training, weighting)
+        actual = validation[TARGET]
+        scores = evaluate(actual, model.predict(validation[FEATURES]))
+        rows.append({"Split": split_name, "Weights": weighting or "equal",
+                     "Games": len(actual), "Wins": int(actual.sum()), **scores})
+    return pd.DataFrame(rows)
 
 
 def scenario(side, deficit, diff10, xp, cs, kills, deaths):

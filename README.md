@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Streamlit-1.68.0-801C40?style=flat-square&amp;labelColor=42213D" alt="Streamlit 1.68.0">
   <img src="https://img.shields.io/badge/model-Random_Forest-801C40?style=flat-square&amp;labelColor=42213D" alt="Random Forest">
   <img src="https://img.shields.io/badge/pro_games-19%2C024-801C40?style=flat-square&amp;labelColor=42213D" alt="19,024 professional games">
-  <img src="https://img.shields.io/badge/tests-21_passed-801C40?style=flat-square&amp;labelColor=42213D" alt="21 tests passed">
+  <img src="https://img.shields.io/badge/tests-22_passed-801C40?style=flat-square&amp;labelColor=42213D" alt="22 tests passed">
 </p>
 
 <p align="center">
@@ -68,7 +68,11 @@ class-weighted forest. They are **not calibrated win probabilities**.
 - **Overview** compares the two TCL games and shows how often teams recovered
   at each level of gold deficit in 2025.
 - **Charts** plots the spread of gold deficits for wins and losses, then pairs
-  each deficit with the difference in experience.
+  each deficit with the difference in experience. In 2025, larger deficits
+  tended to go with lower XP differences (Pearson r = -0.72). Among teams
+  trailing by 1,001 to 2,000 gold, 153 of 400 with an XP lead won (38.25%).
+  With XP tied or behind, 581 of 2,132 won (27.25%). Other differences
+  between the teams could also explain this gap.
 - **Preparation** shows which games qualified, how map side is encoded,
   and the training ranges and correlations of the six numeric inputs.
   Gold bands group games for display. The model sees the exact amounts.
@@ -142,9 +146,25 @@ equal weight. The second gives each outcome class equal total weight.
 | False alarms | 26 | 201 |
 | Balanced accuracy | 54.14% | 64.31% |
 
+### Why split by date?
+
+The question is whether last season's scoreboards help predict the next
+season. A random split across both years could put later patches in training
+and earlier games in the test. I kept the cutoff at **1 January 2026**,
+without shuffling. The calendar fixes this split. Seed 42 controls the
+randomness inside the forest.
+
+For comparison, I also held out 736 games at random within 2025 using
+`train_test_split` with `random_state=42` and stratification by outcome.
+Each comparison fits a fresh encoder and forest on the other 8,499 games.
+With balanced weights, balanced accuracy was **69.30%** on the random sample
+and **64.31%** on the last quarter. The samples differ in patch coverage
+and comeback counts (200 vs 218), so the gap cannot be attributed to
+timing alone. Only the last-quarter comparison informed the weight choice.
+
 I chose balanced class weights and fitted the side encoder and forest on
 all **9,235 games from 2025**. I used 160 trees, at least 25 observations
-per leaf and seed 42. The 2026 test games share no game IDs with training.
+per leaf. The 2026 test games share no game IDs with training.
 The prediction form uses that same fitted pipeline.
 
 ## Known Limitations
@@ -168,6 +188,12 @@ behind in gold at 15:00 in **one game** of a series. The target
 `comeback_win` is `1` if that team won the game and `0` if it lost.
 The file covers 11 January 2025 through 6 December 2026 and contains
 **5,002 wins** and **14,022 losses**.
+
+The 2026 games include **21 patch codes** absent from the 2025 training
+data. This lets analysts check whether patterns from earlier games still
+help on newer patches. Viewers can compare a 15-minute lead with recent
+professional results. The bundled CSV is a snapshot through 6 December
+2026. Later matches and patches are outside this evaluation.
 
 ### Which games count?
 
@@ -224,7 +250,7 @@ services/comebacks/
 
 ## Verification
 
-Run the 21 tests from the repository root.
+Run the 22 tests from the repository root.
 
 ```powershell
 & (Resolve-Path .venv/Scripts/python.exe).Path -B -m unittest -v services.comebacks.test_study services.comebacks.test_app
@@ -233,7 +259,8 @@ Run the 21 tests from the repository root.
 The walkthrough covers all six tabs, both historical examples, edited
 inputs, prediction scores and test metrics. A separate check replaces
 test observations and verifies that training feature importances stay
-unchanged.
+unchanged. The validation test checks the outcome counts for each split
+and rejects any attempt to include the 2026 season.
 
 <details>
 <summary><strong>Rebuild the CSV from the two ChainCC exports</strong></summary>
@@ -278,7 +305,7 @@ Streamlit Community Cloud runs `app.py` from the `main` branch on Python 3.14.
 
 ## AI Use Statement
 
-I used OpenAI Codex to research datasets, define the comeback cohort, prepare the CSV, write the Streamlit application, implement the model and tests, draft this README and design the interface, charts and SVG banner. Automated checks compared the rebuilt CSV against the prepared file, recomputed the confusion counts, checked train/test isolation and exercised example predictions in Streamlit and a local browser. I also checked the layout at desktop and mobile widths. These checks do not establish independent authorship or personal understanding.
+I used OpenAI Codex to research datasets, define the comeback cohort, prepare the CSV, write the Streamlit application, implement the model, validation comparisons and tests, draft this README and design the interface, charts and SVG banner. Automated checks compared the rebuilt CSV against the prepared file, recomputed the confusion counts, checked train/test isolation and exercised example predictions in Streamlit and a local browser. I also checked the layout at desktop and mobile widths. These checks do not establish independent authorship or personal understanding.
 
 ---
 
