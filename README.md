@@ -288,8 +288,8 @@ and the bundled CSV share this SHA-256 digest.
 | Project | Details |
 | --- | --- |
 | Course | Programming for Data Science |
-| Name | |
-| Student number | |
+| Name | Mehmet Çağrı Akpınar |
+| Student number | 0515240045 |
 | Repository | [Comeback Lab on GitHub](https://github.com/AxelXoket/data_science_project) |
 | Streamlit app | [Open Comeback Lab](https://comeback-lab.streamlit.app/) |
 
